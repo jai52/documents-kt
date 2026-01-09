@@ -4,12 +4,12 @@ import { IAuthProvider } from "@/ee/security/types/security.types.ts";
 export async function getSsoProviderById(data: {
   providerId: string;
 }): Promise<any> {
-  const req = await api.post<IAuthProvider>("/sso/info");
+  const req = await api.get<IAuthProvider>(`/sso/${data.providerId}`);
   return req.data;
 }
 
 export async function getSsoProviders(): Promise<IAuthProvider[]> {
-  const req = await api.post<IAuthProvider[]>("/sso/providers");
+  const req = await api.get<IAuthProvider[]>("/sso/list");
   return req.data;
 }
 
@@ -21,12 +21,14 @@ export async function createSsoProvider(data: any): Promise<IAuthProvider> {
 export async function deleteSsoProvider(data: {
   providerId: string;
 }): Promise<void> {
-  await api.post<any>("/sso/delete", data);
+  await api.delete<any>(`/sso/${data.providerId}`);
 }
 
 export async function updateSsoProvider(
   data: Partial<IAuthProvider>,
 ): Promise<IAuthProvider> {
-  const req = await api.post<IAuthProvider>("/sso/update", data);
+  // expect data to include id
+  if (!data.id) throw new Error('provider id is required for update');
+  const req = await api.put<IAuthProvider>(`/sso/${data.id}`, data);
   return req.data;
 }

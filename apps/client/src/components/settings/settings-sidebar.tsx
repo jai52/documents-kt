@@ -65,10 +65,7 @@ const groupedData: DataGroup[] = [
       {
         label: "API keys",
         icon: IconKey,
-        path: "/settings/account/api-keys",
-        isCloud: true,
-        isEnterprise: true,
-        showDisabledInNonEE: true,
+          path: "/settings/account/api-keys",
       },
     ],
   },
@@ -85,17 +82,13 @@ const groupedData: DataGroup[] = [
         label: "Billing",
         icon: IconCoin,
         path: "/settings/billing",
-        isCloud: true,
+        isCloud: false,
         isAdmin: true,
       },
       {
         label: "Security & SSO",
         icon: IconLock,
         path: "/settings/security",
-        isCloud: true,
-        isEnterprise: true,
-        isAdmin: true,
-        showDisabledInNonEE: true,
       },
       { label: "Groups", icon: IconUsersGroup, path: "/settings/groups" },
       { label: "Spaces", icon: IconSpaces, path: "/settings/spaces" },
@@ -104,10 +97,7 @@ const groupedData: DataGroup[] = [
         label: "API management",
         icon: IconKey,
         path: "/settings/api-keys",
-        isCloud: true,
-        isEnterprise: true,
-        isAdmin: true,
-        showDisabledInNonEE: true,
+        isAdmin: false,
       },
     ],
   },
@@ -248,7 +238,12 @@ export default function SettingsSidebar() {
               }}
             >
               <item.icon className={classes.linkIcon} stroke={2} />
-              <span>{t(item.label)}</span>
+                <span>
+                  {t(item.label)}
+                  {item.label === "Members" && workspace?.memberCount
+                    ? ` (${workspace.memberCount})`
+                    : ""}
+                </span>
             </Link>
           );
 

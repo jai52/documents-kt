@@ -35,7 +35,7 @@ export function SsoGoogleForm({ provider, onClose }: SsoFormProps) {
 
   const handleSubmit = async (values: SSOFormValues) => {
     const ssoData: Partial<IAuthProvider> = {
-      providerId: provider.id,
+      id: provider.id,
     };
     if (form.isDirty("name")) {
       ssoData.name = values.name;

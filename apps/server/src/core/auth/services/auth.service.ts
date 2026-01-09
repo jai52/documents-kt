@@ -3,13 +3,16 @@ import {
   Injectable,
   NotFoundException,
   UnauthorizedException,
+  Logger,
 } from '@nestjs/common';
 import { LoginDto } from '../dto/login.dto';
 import { CreateUserDto } from '../dto/create-user.dto';
 import { TokenService } from './token.service';
 import { SignupService } from './signup.service';
+import { LdapAuthService } from './ldap-auth.service';
 import { CreateAdminUserDto } from '../dto/create-admin-user.dto';
 import { UserRepo } from '@docmost/db/repos/user/user.repo';
+import { AuthProviderRepo } from '@docmost/db/repos/auth-provider/auth-provider.repo';
 import {
   comparePasswordHash,
   hashPassword,
@@ -32,17 +35,72 @@ import { DomainService } from '../../../integrations/environment/domain.service'
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
-    private signupService: SignupService,
-    private tokenService: TokenService,
-    private userRepo: UserRepo,
-    private userTokenRepo: UserTokenRepo,
-    private mailService: MailService,
-    private domainService: DomainService,
+    private readonly signupService: SignupService,
+    private readonly tokenService: TokenService,
+    private readonly userRepo: UserRepo,
+    private readonly userTokenRepo: UserTokenRepo,
+    private readonly mailService: MailService,
+    private readonly domainService: DomainService,
+    private readonly authProviderRepo: AuthProviderRepo,
+    private readonly ldapAuthService: LdapAuthService,
     @InjectKysely() private readonly db: KyselyDB,
   ) {}
 
   async login(loginDto: LoginDto, workspaceId: string) {
+    // Try LDAP/AD authentication if enabled
+    try {
+      const providers = await this.authProviderRepo.findByWorkspaceId(
+        workspaceId,
+      );
+      const ldapEnabled = providers.some(
+        (p) =>
+          (p.type === 'ldap' || p.type === 'ad') &&
+          p.isEnabled &&
+          !p.deletedAt,
+      );
+
+      if (ldapEnabled) {
+        this.logger.log(
+          `Attempting LDAP/AD authentication for user: ${loginDto.email}`,
+        );
+        try {
+          return await this.ldapAuthService.authenticate(
+            loginDto.email,
+            loginDto.password,
+            workspaceId,
+          );
+        } catch (ldapError) {
+          let errorMessage: string;
+          if (ldapError instanceof Error) {
+            errorMessage = ldapError.message;
+          } else if (typeof ldapError === 'object' && ldapError !== null) {
+            errorMessage = JSON.stringify(ldapError);
+          } else {
+            errorMessage = String(ldapError);
+          }
+          this.logger.warn(
+            `LDAP/AD authentication failed: ${errorMessage}. Falling back to local auth.`,
+          );
+          // Fall through to local authentication
+        }
+      }
+    } catch (error) {
+      let errorMessage: string;
+      if (error instanceof Error) {
+        errorMessage = error.message;
+      } else if (typeof error === 'object' && error !== null) {
+        errorMessage = JSON.stringify(error);
+      } else {
+        errorMessage = String(error);
+      }
+      this.logger.warn(`Error checking LDAP status: ${errorMessage}`);
+      // Fall through to local authentication
+    }
+
+    // Local password authentication fallback
     const user = await this.userRepo.findByEmail(loginDto.email, workspaceId, {
       includePassword: true,
     });
@@ -141,7 +199,7 @@ export class AuthService {
       token: token,
       userId: user.id,
       workspaceId: user.workspaceId,
-      expiresAt: new Date(new Date().getTime() + 60 * 60 * 1000), // 1 hour
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000), // 1 hour
       type: UserTokenType.FORGOT_PASSWORD,
     });
 

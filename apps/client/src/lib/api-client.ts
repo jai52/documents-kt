@@ -5,6 +5,9 @@ import { isCloud } from "@/lib/config.ts";
 const api: AxiosInstance = axios.create({
   baseURL: "/api",
   withCredentials: true,
+  headers: {
+    "Content-Type": "application/json",
+  },
 });
 
 api.interceptors.response.use(

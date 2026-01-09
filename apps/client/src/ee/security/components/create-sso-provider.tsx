@@ -46,6 +46,7 @@ export default function CreateSsoProvider() {
         type: SSO_PROVIDER.LDAP,
         name: "LDAP",
       });
+      console.log("Created LDAP provider:", newProvider);
       setProvider(newProvider);
       open();
     } catch (error) {
